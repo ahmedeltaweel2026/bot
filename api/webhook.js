@@ -44,6 +44,19 @@ async function loadRules() {
   } catch (e) { return []; }
 }
 
+async function loadSettings() {
+  try {
+    const url = 'https://firestore.googleapis.com/v1/projects/' + PROJECT +
+      '/databases/(default)/documents/botSettings/main?key=' + API_KEY;
+    const r = await fetch(url);
+    if (!r.ok) return {};
+    const data = await r.json();
+    const f = data.fields || {};
+    const get = k => (f[k] && f[k].stringValue) || '';
+    return { pageToken: get('pageToken'), pageId: get('pageId'), igId: get('igId') };
+  } catch (e) { return {}; }
+}
+
 function matchRule(rules, channel, text) {
   const t = norm(text);
   if (!t) return null;
@@ -96,8 +109,7 @@ async function replyMessenger(psid, rule, token) {
   }
 }
 
-async function replyInstagramComment(commentId, rule) {
-  const token = process.env.IG_TOKEN || process.env.PAGE_TOKEN;
+async function replyInstagramComment(commentId, rule, token) {
   if (!token || !commentId) return;
   // Private reply to the comment (opens a DM with the rule message/link)
   const text = rule.link ? rule.reply + '\n' + rule.link : rule.reply;
@@ -140,9 +152,10 @@ export default async function handler(req, res) {
       }
     } else if (obj === 'page' || obj === 'instagram') {
       const channel = obj === 'instagram' ? 'instagram' : 'facebook';
+      const settings = await loadSettings();
       const token = channel === 'instagram'
-        ? (process.env.IG_TOKEN || process.env.PAGE_TOKEN)
-        : process.env.PAGE_TOKEN;
+        ? (process.env.IG_TOKEN || settings.pageToken || process.env.PAGE_TOKEN)
+        : (settings.pageToken || process.env.PAGE_TOKEN);
       for (const entry of body.entry || []) {
         for (const ev of entry.messaging || []) {
           if (ev.message && ev.message.text && !ev.message.is_echo) {
@@ -156,7 +169,7 @@ export default async function handler(req, res) {
             const own = process.env.IG_OWN_USERNAME || '';
             if (own && v.from && v.from.username === own) continue;
             const rule = matchRule(await getRules(), 'instagram', v.text);
-            if (rule) await replyInstagramComment(v.id, rule);
+            if (rule) await replyInstagramComment(v.id, rule, token);
           }
         }
       }
