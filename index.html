@@ -62,11 +62,18 @@
   <div id="rulesList"><p class="sub">جارٍ التحميل...</p></div>
 
   <div class="card">
-    <label style="margin-top:0">🔗 حالة القنوات</label>
-    <div class="chan"><span>📸 إنستجرام</span><span class="st" id="stInstagram">غير مربوط</span></div>
+    <label style="margin-top:0">🔗 ربط القنوات وحالتها</label>
     <div class="chan"><span>📘 فيسبوك (رسائل الصفحة)</span><span class="st" id="stFacebook">غير مربوط</span></div>
+    <button class="gold" style="margin-top:6px" onclick="connectPage()">ربط صفحة فيسبوك</button>
+    <div id="pagePick" style="display:none">
+      <label>اختر الصفحة</label>
+      <select id="pageSel"></select>
+      <button class="gold" onclick="pickPage()">تأكيد ربط الصفحة دي</button>
+    </div>
+    <div class="chan"><span>📸 إنستجرام</span><span class="st" id="stInstagram">غير مربوط</span></div>
+    <p class="sub">الإنستجرام بيتربط لوحده لو حسابه مربوط بالصفحة اللي اخترتها فوق.</p>
     <div class="chan"><span>💬 واتساب</span><span class="st" id="stWhatsapp">غير مربوط</span></div>
-    <p class="sub">الربط خطوة منفصلة: لما تحب تربط حساب أو رقم، هنربطه والموقع هيشتغل عليه على طول من غير تعديل في القواعد.</p>
+    <p class="sub">واتساب بيتربط بمسح كود QR من موبايلك، زي واتساب ويب — ودي خطوتها بتجهز.</p>
   </div>
 
   <div class="card">
@@ -134,6 +141,51 @@ function render() {
       '</div>' +
     '</div>').join('');
 }
+
+// ===== Facebook page connect (easy linking) =====
+let fbPages = [];
+window.fbAsyncInit = function() {
+  FB.init({ appId: '2207886009937902', cookie: true, xfbml: false, version: 'v21.0' });
+};
+(function(d, s, id) {
+  if (d.getElementById(id)) return;
+  const js = d.createElement(s); js.id = id;
+  js.src = 'https://connect.facebook.net/ar_EG/sdk.js';
+  d.getElementsByTagName('head')[0].appendChild(js);
+})(document, 'script', 'facebook-jssdk');
+
+window.connectPage = function() {
+  if (typeof FB === 'undefined') { toast('جارٍ تجهيز فيسبوك، حاول بعد ثواني'); return; }
+  FB.login(function(resp) {
+    if (!resp.authResponse) { toast('لم يتم تسجيل الدخول'); return; }
+    FB.api('/me/accounts', { fields: 'name,access_token,instagram_business_account' }, function(r) {
+      if (!r || !r.data || !r.data.length) { toast('لا توجد صفحات على هذا الحساب'); return; }
+      fbPages = r.data;
+      const sel = document.getElementById('pageSel');
+      sel.innerHTML = fbPages.map((p, i) => '<option value="' + i + '">' + esc(p.name) + '</option>').join('');
+      document.getElementById('pagePick').style.display = 'block';
+      toast('اختر الصفحة من القائمة');
+    });
+  }, { scope: 'pages_messaging,pages_manage_metadata,pages_read_engagement' });
+};
+
+window.pickPage = async function() {
+  const p = fbPages[Number(document.getElementById('pageSel').value)];
+  if (!p) return;
+  try {
+    const data = { facebook: p.name, pageId: p.id, pageToken: p.access_token };
+    if (p.instagram_business_account && p.instagram_business_account.id) {
+      data.igId = p.instagram_business_account.id;
+      data.instagram = 'مربوط مع صفحة ' + p.name;
+    }
+    await setDoc(doc(db, 'botSettings', 'main'), data, { merge: true });
+    FB.api('/' + p.id + '/subscribed_apps', 'post',
+      { access_token: p.access_token, subscribed_fields: 'messages,messaging_postbacks,feed' },
+      function() {});
+    document.getElementById('pagePick').style.display = 'none';
+    toast('تم ربط صفحة: ' + p.name);
+  } catch (e) { toast('حدث خطأ أثناء الربط'); }
+};
 
 window.addRule = async function() {
   const channel = document.getElementById('rChannel').value;
