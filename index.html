@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>موقع البوت — ردود تلقائية</title>
+<style>
+  body { font-family: system-ui, 'Segoe UI', Tahoma, sans-serif; background: #f4f6f5; color: #1c2b24; margin: 0; padding: 16px; }
+  .wrap { max-width: 620px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  h2 { font-size: 18px; margin: 22px 0 8px; }
+  .sub { color: #5b6b63; font-size: 14px; line-height: 1.9; }
+  .card { background: #fff; border: 1px solid #e2e7e4; border-radius: 14px; padding: 16px; margin-top: 14px; }
+  label { display: block; font-size: 14px; margin: 12px 0 6px; color: #374151; }
+  input, textarea, select { width: 100%; box-sizing: border-box; padding: 11px; border: 1.5px solid #d8dcd9; border-radius: 10px; font-size: 15px; font-family: inherit; background: #fff; }
+  textarea { line-height: 1.9; }
+  button { padding: 12px 16px; border: none; border-radius: 10px; font-size: 15px; font-family: inherit; cursor: pointer; }
+  .gold { background: #b45309; color: #fff; width: 100%; margin-top: 14px; }
+  .ghost { background: #eef2f0; color: #1c2b24; }
+  .del { background: #fee2e2; color: #991b1b; }
+  .chip { display: inline-block; background: #eef7f0; border: 1px solid #bbe5c6; color: #166534; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-inline-end: 6px; }
+  .chip.off { background: #f3f4f6; border-color: #e5e7eb; color: #6b7280; }
+  .rule { border: 1px solid #e2e7e4; border-radius: 12px; padding: 12px; margin-top: 10px; background: #fff; }
+  .rule .kw { font-weight: 700; font-size: 16px; }
+  .rule .rp { color: #374151; font-size: 14px; line-height: 1.9; margin-top: 4px; white-space: pre-wrap; }
+  .rule .row { display: flex; gap: 8px; margin-top: 10px; }
+  .rule .row button { flex: 1; }
+  .chan { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px dashed #e5e7eb; font-size: 15px; }
+  .chan:last-child { border-bottom: none; }
+  .st { font-size: 13px; color: #b45309; }
+  .st.on { color: #166534; }
+  code { background: #f3f4f6; padding: 2px 7px; border-radius: 6px; font-size: 13px; direction: ltr; display: inline-block; }
+  #toast { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); background: #1c2b24; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🤖 موقع البوت</h1>
+  <p class="sub">ردود تلقائية على إنستجرام وفيسبوك وواتساب من مكان واحد. اكتب الكلمة والرد، والبوت يرد لوحده على أي حد يكتب الكلمة دي. ربط الحسابات والأرقام خطوة منفصلة بتتعمل بعدين، والموقع جاهز لها من دلوقتي.</p>
+
+  <div class="card">
+    <label style="margin-top:0">➕ قاعدة رد جديدة</label>
+    <label>القناة</label>
+    <select id="rChannel">
+      <option value="all">الكل (إنستجرام + فيسبوك + واتساب)</option>
+      <option value="instagram">إنستجرام</option>
+      <option value="facebook">فيسبوك</option>
+      <option value="whatsapp">واتساب</option>
+    </select>
+    <label>الكلمة المفتاحية (اللي العميل هيكتبها)</label>
+    <input id="rKeyword" placeholder="مثال: السعر، دليل، اشتراك">
+    <label>نص الرد</label>
+    <textarea id="rReply" rows="4" placeholder="الرسالة اللي هتوصل للعميل"></textarea>
+    <label>رابط يتبعت مع الرد (اختياري)</label>
+    <input id="rLink" inputmode="url" placeholder="https://...">
+    <label>نص زرار الرابط (اختياري)</label>
+    <input id="rBtn" placeholder="افتح الرابط">
+    <button class="gold" onclick="addRule()">💾 حفظ القاعدة</button>
+  </div>
+
+  <h2>قواعد الرد الحالية</h2>
+  <div id="rulesList"><p class="sub">جارٍ التحميل...</p></div>
+
+  <div class="card">
+    <label style="margin-top:0">🔗 حالة القنوات</label>
+    <div class="chan"><span>📸 إنستجرام</span><span class="st" id="stInstagram">غير مربوط</span></div>
+    <div class="chan"><span>📘 فيسبوك (رسائل الصفحة)</span><span class="st" id="stFacebook">غير مربوط</span></div>
+    <div class="chan"><span>💬 واتساب</span><span class="st" id="stWhatsapp">غير مربوط</span></div>
+    <p class="sub">الربط خطوة منفصلة: لما تحب تربط حساب أو رقم، هنربطه والموقع هيشتغل عليه على طول من غير تعديل في القواعد.</p>
+  </div>
+
+  <div class="card">
+    <label style="margin-top:0">⚙️ بيانات الربط (تستخدم وقت الربط)</label>
+    <p class="sub">رابط استقبال الأحداث (Webhook):</p>
+    <p><code id="hookUrl">...</code></p>
+    <p class="sub">كلمة التحقق (Verify Token):</p>
+    <p><code>bot_verify_2026</code></p>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
+import { initializeFirestore, collection, addDoc, doc, setDoc, deleteDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCftEdSY2LSpkiMBZ-Y7FNiRaItcRkE3no",
+  authDomain: "agenda-estedaa.firebaseapp.com",
+  projectId: "agenda-estedaa",
+  storageBucket: "agenda-estedaa.firebasestorage.app",
+  messagingSenderId: "192385803510",
+  appId: "1:192385803510:web:68885f030eb06a7d4478d7"
+};
+const app = initializeApp(firebaseConfig);
+const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+
+document.getElementById('hookUrl').textContent = location.origin + '/api/webhook';
+
+function toast(t) {
+  const el = document.getElementById('toast');
+  el.textContent = t; el.style.opacity = 1;
+  setTimeout(() => el.style.opacity = 0, 2600);
+}
+function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+const CH = { all: 'الكل', instagram: 'إنستجرام', facebook: 'فيسبوك', whatsapp: 'واتساب' };
+
+let rules = [];
+onSnapshot(collection(db, 'botRules'), snap => {
+  rules = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  render();
+});
+onSnapshot(doc(db, 'botSettings', 'main'), d => {
+  if (!d.exists()) return;
+  const s = d.data();
+  [['stInstagram','instagram'],['stFacebook','facebook'],['stWhatsapp','whatsapp']].forEach(([id, k]) => {
+    const el = document.getElementById(id);
+    if (s[k]) { el.textContent = 'مربوط: ' + s[k]; el.classList.add('on'); }
+  });
+});
+
+function render() {
+  const box = document.getElementById('rulesList');
+  if (!rules.length) { box.innerHTML = '<p class="sub">لا توجد قواعد بعد. أضف أول قاعدة من فوق.</p>'; return; }
+  box.innerHTML = rules.map(r =>
+    '<div class="rule">' +
+      '<span class="chip">' + esc(CH[r.channel] || r.channel) + '</span>' +
+      '<span class="chip ' + (r.active === false ? 'off' : '') + '">' + (r.active === false ? 'موقوفة' : 'شغالة') + '</span>' +
+      '<div class="kw">الكلمة: ' + esc(r.keyword) + '</div>' +
+      '<div class="rp">' + esc(r.reply) + (r.link ? '\n🔗 ' + esc(r.link) : '') + '</div>' +
+      '<div class="row">' +
+        '<button class="ghost" onclick="toggleRule(\'' + r.id + '\')">' + (r.active === false ? 'تشغيل' : 'إيقاف') + '</button>' +
+        '<button class="del" onclick="delRule(\'' + r.id + '\')">حذف</button>' +
+      '</div>' +
+    '</div>').join('');
+}
+
+window.addRule = async function() {
+  const channel = document.getElementById('rChannel').value;
+  const keyword = document.getElementById('rKeyword').value.trim();
+  const reply = document.getElementById('rReply').value.trim();
+  const link = document.getElementById('rLink').value.trim();
+  const btn = document.getElementById('rBtn').value.trim();
+  if (!keyword || !reply) { toast('اكتب الكلمة ونص الرد'); return; }
+  try {
+    await addDoc(collection(db, 'botRules'), { channel, keyword, reply, link, btn, active: true, createdAt: Date.now() });
+    document.getElementById('rKeyword').value = '';
+    document.getElementById('rReply').value = '';
+    document.getElementById('rLink').value = '';
+    document.getElementById('rBtn').value = '';
+    toast('تم حفظ القاعدة');
+  } catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.toggleRule = async function(id) {
+  const r = rules.find(x => x.id === id); if (!r) return;
+  try { await updateDoc(doc(db, 'botRules', id), { active: r.active === false ? true : false }); }
+  catch (e) { toast('حدث خطأ'); }
+};
+window.delRule = async function(id) {
+  if (!confirm('حذف هذه القاعدة؟')) return;
+  try { await deleteDoc(doc(db, 'botRules', id)); toast('تم الحذف'); }
+  catch (e) { toast('حدث خطأ'); }
+};
+</script>
+</body>
+</html>
